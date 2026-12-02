@@ -1,0 +1,158 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TaskType {
+  ASSIGNMENT
+  EXAM
+  READING
+  PROJECT
+  OTHER
+}
+
+enum TaskStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+enum BlockStatus {
+  PLANNED
+  COMPLETED
+  MISSED
+}
+
+enum ProposalStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  SUPERSEDED
+}
+
+model User {
+  id              Int                  @id @default(autoincrement())
+  name            String
+  email           String               @unique
+  passwordHash    String
+  bio             String?
+  university      String?
+  major           String?
+  studyYear       String?
+  weeklyGoalHours Float                @default(15)
+  createdAt       DateTime             @default(now())
+  media           UserMedia[]
+  courses         Course[]
+  tasks           Task[]
+  availability    Availability[]
+  blocks          StudyBlock[]
+  proposals       RescheduleProposal[]
+}
+
+model Course {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  name      String
+  code      String?
+  color     String   @default("#6366f1")
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tasks     Task[]
+
+  @@index([userId])
+}
+
+model Task {
+  id             Int           @id @default(autoincrement())
+  userId         Int
+  courseId       Int
+  title          String
+  type           TaskType      @default(ASSIGNMENT)
+  dueDate        DateTime
+  estimatedHours Float
+  progress       Int           @default(0)
+  status         TaskStatus    @default(NOT_STARTED)
+  notes          String?
+  completedAt    DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course         Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  blocks         StudyBlock[]
+  progressLogs   ProgressLog[]
+
+  @@index([userId])
+  @@index([courseId])
+}
+
+model Availability {
+  id        Int    @id @default(autoincrement())
+  userId    Int
+  dayOfWeek Int
+  startTime String
+  endTime   String
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model StudyBlock {
+  id        Int         @id @default(autoincrement())
+  userId    Int
+  taskId    Int
+  start     DateTime
+  end       DateTime
+  status    BlockStatus @default(PLANNED)
+  isManual  Boolean     @default(false)
+  reason    String?
+  createdAt DateTime    @default(now())
+  user      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task      Task        @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([userId, start])
+  @@index([taskId])
+}
+
+model RescheduleProposal {
+  id         Int            @id @default(autoincrement())
+  userId     Int
+  trigger    String
+  message    String
+  status     ProposalStatus @default(PENDING)
+  blocks     Json
+  warnings   Json
+  summary    Json
+  createdAt  DateTime       @default(now())
+  resolvedAt DateTime?
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+}
+
+model ProgressLog {
+  id             Int      @id @default(autoincrement())
+  taskId         Int
+  progress       Int
+  remainingHours Float
+  source         String
+  createdAt      DateTime @default(now())
+  task           Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+}
+
+model UserMedia {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  kind      String
+  data      Bytes
+  mimeType  String
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, kind])
+}
